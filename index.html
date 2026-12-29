@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ma Boutique</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f7f5; color: #16221c; }
+    h1 { color: #196b47; margin-top: 0; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    label { display: block; font-size: 14px; margin-top: 10px; font-weight: 600; }
+    input, select, button { width: 100%; box-sizing: border-box; padding: 10px 12px; margin-top: 6px; border-radius: 8px; border: 1px solid #cbd5cf; font-size: 16px; }
+    button { background: #196b47; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    .row { display: grid; grid-template-columns: 1fr 120px; gap: 10px; }
+    .product-card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid #e2e8e4; }
+    .wa-btn { display: inline-block; margin-top: 8px; padding: 10px 14px; background: #16a34a; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }
+    .seller-bar { display: flex; gap: 8px; align-items: center; }
+    .seller-bar input { margin-top: 0; }
+    .seller-bar button { width: auto; margin-top: 0; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>Ma Boutique</h1>
+
+  <div class="card">
+    <strong>Accès vendeur</strong>
+    <div class="seller-bar" style="margin-top:8px;">
+      <input id="seller-pin" type="password" inputmode="numeric" placeholder="Code PIN vendeur" />
+      <button id="unlock-btn" type="button">Déverrouiller</button>
+    </div>
+  </div>
+
+  <div id="admin-section" class="card" style="display:none;">
+    <h2>Ajouter un produit</h2>
+    <form id="add-product-form">
+      <label for="prod-name">Nom</label>
+      <input id="prod-name" type="text" required placeholder="Ex. Sac à main" />
+
+      <div class="row">
+        <div>
+          <label for="prod-price">Prix de vente</label>
+          <input id="prod-price" type="number" step="any" required placeholder="0" />
+        </div>
+        <div>
+          <label for="prod-currency">Monnaie</label>
+          <select id="prod-currency">
+            <option value="FC">FC</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="prod-stock">Quantité en stock</label>
+      <input id="prod-stock" type="number" min="0" value="1" required />
+
+      <button type="submit">Ajouter</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Mes produits</h2>
+    <input id="search-input" type="search" placeholder="Rechercher..." />
+    <div id="products-list" style="margin-top:12px;">Chargement...</div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://qxvnjrzfkdlspwsrxyyn.supabase.com';
+
+    const SUPABASE_ANON_KEY = 'sb_publishable_iD2aZ_KqKsijNskdEpYqNw_RjNF_Xz9';
+
+    const SELLER_PIN = '1995'; // Changez ce code
+
+    const DEFAULT_WA_243 = '243834855008'; // Format RDC sans +
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const adminSection = document.getElementById('admin-section');
+    const pinInput = document.getElementById('seller-pin');
+    const unlockBtn = document.getElementById('unlock-btn');
+    const searchInput = document.getElementById('search-input');
+    const listEl = document.getElementById('products-list');
+
+    let allProducts = [];
+
+    function setSellerUnlocked(unlocked) {
+      sessionStorage.setItem('mb_seller_ok', unlocked ? '1' : '0');
+      adminSection.style.display = unlocked ? 'block' : 'none';
+    }
+
+    setSellerUnlocked(sessionStorage.getItem('mb_seller_ok') === '1');
+
+    unlockBtn.addEventListener('click', () => {
+      if (pinInput.value.trim() === SELLER_PIN) {
+        setSellerUnlocked(true);
+        pinInput.value = '';
+      } else {
+        alert('Code PIN incorrect.');
+      }
+    });
+
+    function buildWhatsAppUrl(product) {
+      const rawPhone = String(product.whatsapp_phone || DEFAULT_WA_243).replace(/\D/g, '');
+      const phone = rawPhone.startsWith('243') ? rawPhone : `243${rawPhone.replace(/^0/, '')}`;
+      const msg = `Bonjour, je souhaite commander : ${product.name} (${product.price} ${product.currency}, stock: ${product.stock}).`;
+      return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function renderProducts() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const filtered = q
+        ? allProducts.filter((p) => String(p.name).toLowerCase().includes(q))
+        : allProducts;
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<p>Aucun produit.</p>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((p) => `
+        <div class="product-card">
+          <strong>${escapeHtml(p.name)}</strong>
+          <div>${escapeHtml(p.price)} ${escapeHtml(p.currency)} — Stock : ${escapeHtml(p.stock)}</div>
+          <a class="wa-btn" href="${buildWhatsAppUrl(p)}" target="_blank" rel="noopener">
+            Commander sur WhatsApp
+          </a>
+        </div>
+      `).join('');
+    }
+
+    async function loadProducts() {
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        listEl.innerHTML = '<p>Erreur de chargement du catalogue.</p>';
+        return;
+      }
+
+      allProducts = data || [];
+      renderProducts();
+    }
+
+    searchInput.addEventListener('input', renderProducts);
+
+    document.getElementById('add-product-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (sessionStorage.getItem('mb_seller_ok') !== '1') return;
+
+      const name = document.getElementById('prod-name').value.trim();
+      const price = Number(document.getElementById('prod-price').value);
+      const currency = document.getElementById('prod-currency').value || 'FC';
+      const stock = Number(document.getElementById('prod-stock').value || 1);
+
+      const { error } = await supabase.from('products').insert([{
+        name,
+        price,
+        currency,
+        stock,
+        whatsapp_phone: DEFAULT_WA_243
+      }]);
+
+      if (error) {
+        alert("Impossible d'ajouter le produit.");
+        return;
+      }
+
+      e.target.reset();
+      await loadProducts();
+    });
+
+    loadProducts();
+  </script>
+</body>
+</html>
