@@ -179,5 +179,44 @@
 
     loadProducts();
   </script>
-</body>
+<section id="espace-commercant" style="padding:20px; background:#f5f5f5; border-radius:15px; margin:20px;">
+  <h2>🏪 Espace commerçant</h2>
+  <p>Bienvenue sur Ma-Boutique !</p>
+
+  <input type="text" id="nomBoutique" placeholder="Nom de votre boutique" style="width:100%;padding:12px;margin:8px 0;">
+
+  <input type="tel" id="whatsapp" placeholder="Numéro WhatsApp" style="width:100%;padding:12px;margin:8px 0;">
+
+  <h3>Ajouter un produit</h3>
+
+  <input type="text" id="nomProduit" placeholder="Nom du produit" style="width:100%;padding:12px;margin:8px 0;">
+
+  <input type="number" id="prixProduit" placeholder="Prix en FC" style="width:100%;padding:12px;margin:8px 0;">
+
+  <button onclick="ajouterProduit()" style="padding:12px;background:#198754;color:white;border:0;border-radius:8px;">
+    Ajouter le produit
+  </button>
+
+  <div id="listeProduits"></div>
+</section>
+
+<script>
+function ajouterProduit() {
+  const nom = document.getElementById("nomProduit").value;
+  const prix = document.getElementById("prixProduit").value;
+
+  if (!nom || !prix) {
+    alert("Veuillez remplir le nom et le prix.");
+    return;
+  }
+
+  const produit = document.createElement("p");
+  produit.textContent = nom + " - " + prix + " FC";
+  document.getElementById("listeProduits").appendChild(produit);
+
+  document.getElementById("nomProduit").value = "";
+  document.getElementById("prixProduit").value = "";
+  alert("Produit ajouté !");
+}
+</script></body>
 </html>
