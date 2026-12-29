@@ -201,22 +201,52 @@
 </section>
 
 <script>
+function chargerProduits() {
+  const produits = JSON.parse(localStorage.getItem("maBoutiqueProduits")) || [];
+  const liste = document.getElementById("listeProduits");
+
+  liste.innerHTML = "";
+
+  produits.forEach((produit, index) => {
+    const article = document.createElement("p");
+    article.textContent = produit.nom + " - " + produit.prix + " FC";
+
+    const supprimer = document.createElement("button");
+    supprimer.textContent = "Supprimer";
+
+    supprimer.onclick = function() {
+      produits.splice(index, 1);
+      localStorage.setItem("maBoutiqueProduits", JSON.stringify(produits));
+      chargerProduits();
+    };
+
+    article.appendChild(supprimer);
+    liste.appendChild(article);
+  });
+}
+
 function ajouterProduit() {
   const nom = document.getElementById("nomProduit").value;
   const prix = document.getElementById("prixProduit").value;
 
-  if (!nom || !prix) {
-    alert("Veuillez remplir le nom et le prix.");
+  if (!nom || !prix || Number(prix) <= 0) {
+    alert("Entre un nom et un prix valide.");
     return;
   }
 
-  const produit = document.createElement("p");
-  produit.textContent = nom + " - " + prix + " FC";
-  document.getElementById("listeProduits").appendChild(produit);
+  const produits = JSON.parse(localStorage.getItem("maBoutiqueProduits")) || [];
+
+  produits.push({nom: nom, prix: prix});
+
+  localStorage.setItem("maBoutiqueProduits", JSON.stringify(produits));
 
   document.getElementById("nomProduit").value = "";
   document.getElementById("prixProduit").value = "";
-  alert("Produit ajouté !");
+
+  chargerProduits();
+  alert("Produit enregistré avec succès !");
 }
+
+chargerProduits();
 </script></body>
 </html>
