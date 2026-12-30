@@ -248,5 +248,64 @@ function ajouterProduit() {
 }
 
 chargerProduits();
-</script></body>
+</script></body><!-- PANIER D'ACHAT -->
+<section id="panier" style="padding:20px;background:#fff5f5;border-radius:12px;margin:20px;">
+  <h2>🛒 Mon panier</h2>
+  <div id="liste-panier"></div>
+  <h3>Total : <span id="total-panier">0</span> FC</h3>
+  <button onclick="commanderWhatsApp()" style="background:#25D366;color:white;padding:12px;border:0;border-radius:8px;">
+    Commander sur WhatsApp
+  </button>
+</section>
+
+<script>
+let panier = [];
+
+function ajouterAuPanier(nom, prix) {
+  panier.push({nom, prix});
+  afficherPanier();
+}
+
+function afficherPanier() {
+  let liste = document.getElementById("liste-panier");
+  let total = 0;
+
+  liste.innerHTML = "";
+
+  panier.forEach((produit, index) => {
+    total += Number(produit.prix);
+
+    liste.innerHTML += `
+      <p>${produit.nom} - ${produit.prix} FC
+      <button onclick="supprimerProduit(${index})">❌</button></p>
+    `;
+  });
+
+  document.getElementById("total-panier").innerText = total;
+}
+
+function supprimerProduit(index) {
+  panier.splice(index, 1);
+  afficherPanier();
+}
+
+function commanderWhatsApp() {
+  if (panier.length === 0) {
+    alert("Votre panier est vide !");
+    return;
+  }
+
+  let message = "Bonjour, je souhaite commander :%0A";
+  let total = 0;
+
+  panier.forEach(p => {
+    message += "- " + p.nom + " : " + p.prix + " FC%0A";
+    total += Number(p.prix);
+  });
+
+  message += "Total : " + total + " FC";
+
+  window.open("https://wa.me/?text=" + message, "_blank");
+}
+</script>
 </html>
