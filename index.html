@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ma-Boutique</title>
+  <title>Ma Boutique</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -72,17 +72,12 @@
       color: #fff;
       margin-top: 8px;
     }
-    .btn-add-cart {
+    .btn-add {
       background: #1f7a4c;
       color: #fff;
       margin-top: 8px;
     }
-    .btn-share {
-      background: #0f172a;
-      color: #fff;
-      margin-top: 8px;
-    }
-    .product-card {
+    .card {
       background: #fff;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
@@ -95,7 +90,7 @@
       padding: 18px;
       margin-top: 20px;
     }
-    .cart-item {
+    .cart-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -103,7 +98,7 @@
       padding: 6px 0;
       border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     }
-    .qty-controls {
+    .qty-box {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -114,14 +109,13 @@
       background: #fff;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
-      font-size: 0.9rem;
     }
-    .btn-whatsapp {
+    .btn-wa {
       background: #25d366;
       color: #fff;
       margin-top: 12px;
     }
-    .empty-msg {
+    .muted {
       color: #64748b;
       font-size: 0.95rem;
     }
@@ -129,84 +123,73 @@
 </head>
 <body>
   <div class="container">
-    <h1 id="headerTitle">Bienvenue sur Ma-Boutique !</h1>
+    <h1 id="title">Bienvenue sur Ma Boutique !</h1>
 
     <div class="tabs">
-      <button class="tab-btn active" id="tabSeller" type="button">Espace Vendeur</button>
-      <button class="tab-btn" id="tabClient" type="button">Vue Client</button>
+      <button id="tabSeller" class="tab-btn active" type="button">Espace Vendeur</button>
+      <button id="tabClient" class="tab-btn" type="button">Vue Client</button>
     </div>
 
-    <!-- VUE VENDEUR -->
     <section id="sellerView">
-      <h2>Paramètres de la boutique</h2>
+      <h2>Boutique</h2>
       <input id="shopName" type="text" placeholder="Nom de votre boutique" />
-      <input id="whatsappNumber" type="tel" placeholder="Numéro WhatsApp (ex. 243...)" />
+      <input id="waNumber" type="tel" placeholder="Numéro WhatsApp (ex. 243...)" />
 
       <h2>Ajouter un produit</h2>
-      <input id="productName" type="text" placeholder="Nom du produit" />
-      <input id="productPrice" type="number" min="0" step="1" placeholder="Prix en FC" />
-      <button class="btn-green" id="addProductBtn" type="button">Ajouter le produit</button>
+      <input id="prodName" type="text" placeholder="Nom du produit" />
+      <input id="prodPrice" type="number" min="1" step="1" placeholder="Prix en FC" />
+      <button id="addBtn" class="btn-green" type="button">Ajouter le produit</button>
 
       <h2>Mes produits</h2>
-      <div id="sellerProductsList"></div>
-
-      <button class="btn-share" id="shareLinkBtn" type="button">Copier le lien Vue Client</button>
+      <div id="sellerList"></div>
     </section>
 
-    <!-- VUE CLIENT -->
     <section id="clientView" class="hidden">
       <h2>Catalogue</h2>
-      <div id="clientProductsList"></div>
+      <div id="clientList"></div>
 
       <div class="cart-box">
         <h2>🛒 Mon panier</h2>
-        <div id="cartItems"></div>
+        <div id="cartList"></div>
         <p><strong>Total : <span id="cartTotal">0</span> FC</strong></p>
-        <button class="btn-whatsapp" id="orderWhatsappBtn" type="button">Commander sur WhatsApp</button>
+        <button id="orderBtn" class="btn-wa" type="button">Commander sur WhatsApp</button>
       </div>
     </section>
   </div>
 
   <script>
-    const STORAGE_KEY = "ma_boutique_state_v2";
+    const KEY = "ma_boutique_simple_v1";
 
-    let state = {
+    const state = {
       shopName: "",
-      whatsappNumber: "",
-      products: [{ id: "demo-1", name: "Eau 500ml", price: 2500 }],
+      waNumber: "",
+      products: [{ id: "1", name: "Eau 500ml", price: 2500 }],
       cart: []
     };
 
-    function loadState() {
+    function load() {
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (saved && Array.isArray(saved.products)) {
-          state = {
-            shopName: saved.shopName || "",
-            whatsappNumber: saved.whatsappNumber || "",
-            products: saved.products,
-            cart: Array.isArray(saved.cart) ? saved.cart : []
-          };
-        }
+        const data = JSON.parse(localStorage.getItem(KEY));
+        if (!data) return;
+        state.shopName = data.shopName || "";
+        state.waNumber = data.waNumber || "";
+        if (Array.isArray(data.products)) state.products = data.products;
+        if (Array.isArray(data.cart)) state.cart = data.cart;
       } catch (_) {}
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
     }
 
-    function cleanPhone(phone) {
-      return phone.replace(/\D/g, "");
+    function esc(str) {
+      const d = document.createElement("div");
+      d.textContent = str;
+      return d.innerHTML;
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement("div");
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function switchView(view) {
-      const isClient = view === "client";
+    function setView(mode) {
+      const isClient = mode === "client";
       document.getElementById("sellerView").classList.toggle("hidden", isClient);
       document.getElementById("clientView").classList.toggle("hidden", !isClient);
       document.getElementById("tabSeller").classList.toggle("active", !isClient);
@@ -214,187 +197,150 @@
     }
 
     function render() {
-      document.getElementById("headerTitle").textContent = state.shopName
+      document.getElementById("title").textContent = state.shopName
         ? `Bienvenue sur ${state.shopName} !`
-        : "Bienvenue sur Ma-Boutique !";
+        : "Bienvenue sur Ma Boutique !";
 
       document.getElementById("shopName").value = state.shopName;
-      document.getElementById("whatsappNumber").value = state.whatsappNumber;
+      document.getElementById("waNumber").value = state.waNumber;
 
-      // Liste Vendeur
-      const sellerList = document.getElementById("sellerProductsList");
-      sellerList.innerHTML = state.products.length === 0
-        ? `<p class="empty-msg">Aucun produit ajouté pour le moment.</p>`
-        : "";
+      const sellerList = document.getElementById("sellerList");
+      sellerList.innerHTML = state.products.length
+        ? ""
+        : '<p class="muted">Aucun produit.</p>';
 
-      state.products.forEach((product) => {
-        const card = document.createElement("div");
-        card.className = "product-card";
-        card.innerHTML = `
-          <div><strong>${escapeHtml(product.name)}</strong> - ${product.price} FC</div>
-          <button class="btn-delete" type="button" data-del="${product.id}">Supprimer</button>
+      state.products.forEach((p) => {
+        sellerList.innerHTML += `
+          <div class="card">
+            <div><strong>${esc(p.name)}</strong> - ${p.price} FC</div>
+            <button class="btn-delete" type="button" onclick="deleteProduct('${p.id}')">Supprimer</button>
+          </div>
         `;
-        sellerList.appendChild(card);
       });
 
-      // Liste Client
-      const clientList = document.getElementById("clientProductsList");
-      clientList.innerHTML = state.products.length === 0
-        ? `<p class="empty-msg">La boutique est vide pour le moment.</p>`
-        : "";
+      const clientList = document.getElementById("clientList");
+      clientList.innerHTML = state.products.length
+        ? ""
+        : '<p class="muted">Catalogue vide.</p>';
 
-      state.products.forEach((product) => {
-        const card = document.createElement("div");
-        card.className = "product-card";
-        card.innerHTML = `
-          <div><strong>${escapeHtml(product.name)}</strong> - ${product.price} FC</div>
-          <button class="btn-add-cart" type="button" data-add="${product.id}">Ajouter au panier</button>
+      state.products.forEach((p) => {
+        clientList.innerHTML += `
+          <div class="card">
+            <div><strong>${esc(p.name)}</strong> - ${p.price} FC</div>
+            <button class="btn-add" type="button" onclick="addToCart('${p.id}')">Ajouter au panier</button>
+          </div>
         `;
-        clientList.appendChild(card);
       });
 
-      // Panier
-      const cartItems = document.getElementById("cartItems");
-      cartItems.innerHTML = state.cart.length === 0
-        ? `<p class="empty-msg">Votre panier est vide.</p>`
-        : "";
+      const cartList = document.getElementById("cartList");
+      cartList.innerHTML = state.cart.length
+        ? ""
+        : '<p class="muted">Panier vide.</p>';
 
       let total = 0;
       state.cart.forEach((item) => {
-        const lineTotal = item.price * item.qty;
-        total += lineTotal;
-        const row = document.createElement("div");
-        row.className = "cart-item";
-        row.innerHTML = `
-          <span>${escapeHtml(item.name)} (${lineTotal} FC)</span>
-          <div class="qty-controls">
-            <button class="qty-btn" type="button" data-dec="${item.id}">-</button>
-            <span>${item.qty}</span>
-            <button class="qty-btn" type="button" data-inc="${item.id}">+</button>
+        const line = item.price * item.qty;
+        total += line;
+        cartList.innerHTML += `
+          <div class="cart-row">
+            <span>${esc(item.name)} (${line} FC)</span>
+            <div class="qty-box">
+              <button class="qty-btn" type="button" onclick="changeQty('${item.id}', -1)">-</button>
+              <span>${item.qty}</span>
+              <button class="qty-btn" type="button" onclick="changeQty('${item.id}', 1)">+</button>
+            </div>
           </div>
         `;
-        cartItems.appendChild(row);
       });
 
       document.getElementById("cartTotal").textContent = total;
     }
 
-    // Navigation par onglets
-    document.getElementById("tabSeller").addEventListener("click", () => switchView("seller"));
-    document.getElementById("tabClient").addEventListener("click", () => switchView("client"));
-
-    // Paramètres boutique
-    document.getElementById("shopName").addEventListener("input", (e) => {
-      state.shopName = e.target.value;
-      saveState();
-      document.getElementById("headerTitle").textContent = state.shopName
-        ? `Bienvenue sur ${state.shopName} !`
-        : "Bienvenue sur Ma-Boutique !";
-    });
-
-    document.getElementById("whatsappNumber").addEventListener("input", (e) => {
-      state.whatsappNumber = e.target.value;
-      saveState();
-    });
-
-    // Ajouter un produit
-    document.getElementById("addProductBtn").addEventListener("click", () => {
-      const name = document.getElementById("productName").value.trim();
-      const price = Number(document.getElementById("productPrice").value);
-      if (!name || Number.isNaN(price) || price <= 0) return;
-
-      const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
-      state.products.push({ id, name, price });
-      document.getElementById("productName").value = "";
-      document.getElementById("productPrice").value = "";
-      saveState();
+    function deleteProduct(id) {
+      state.products = state.products.filter((p) => p.id !== id);
+      state.cart = state.cart.filter((c) => c.id !== id);
+      save();
       render();
-    });
+    }
 
-    // Supprimer un produit (Vendeur)
-    document.getElementById("sellerProductsList").addEventListener("click", (e) => {
-      const delId = e.target.dataset.del;
-      if (!delId) return;
-      state.products = state.products.filter((p) => p.id !== delId);
-      state.cart = state.cart.filter((c) => c.id !== delId);
-      saveState();
-      render();
-    });
-
-    // Ajouter au panier (Client)
-    document.getElementById("clientProductsList").addEventListener("click", (e) => {
-      const addId = e.target.dataset.add;
-      if (!addId) return;
-      const product = state.products.find((p) => p.id === addId);
-      if (!product) return;
-      const existing = state.cart.find((c) => c.id === addId);
+    function addToCart(id) {
+      const prod = state.products.find((p) => p.id === id);
+      if (!prod) return;
+      const existing = state.cart.find((c) => c.id === id);
       if (existing) existing.qty += 1;
-      else state.cart.push({ id: product.id, name: product.name, price: product.price, qty: 1 });
-      saveState();
+      else state.cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+      save();
       render();
-    });
+    }
 
-    // Modifier quantités dans le panier
-    document.getElementById("cartItems").addEventListener("click", (e) => {
-      const decId = e.target.dataset.dec;
-      const incId = e.target.dataset.inc;
-      const id = decId || incId;
-      if (!id) return;
-
+    function changeQty(id, delta) {
       const item = state.cart.find((c) => c.id === id);
       if (!item) return;
-
-      if (incId) item.qty += 1;
-      if (decId) {
-        item.qty -= 1;
-        if (item.qty <= 0) state.cart = state.cart.filter((c) => c.id !== id);
-      }
-      saveState();
+      item.qty += delta;
+      if (item.qty <= 0) state.cart = state.cart.filter((c) => c.id !== id);
+      save();
       render();
-    });
+    }
 
-    // Copier le lien Vue Client
-    document.getElementById("shareLinkBtn").addEventListener("click", async () => {
-      const url = new URL(window.location.href);
-      url.searchParams.set("view", "client");
-      try {
-        await navigator.clipboard.writeText(url.toString());
-        alert("Lien Vue Client copié !");
-      } catch (_) {
-        prompt("Copiez ce lien :", url.toString());
-      }
-    });
+    document.getElementById("tabSeller").onclick = () => setView("seller");
+    document.getElementById("tabClient").onclick = () => setView("client");
 
-    // Commander sur WhatsApp
-    document.getElementById("orderWhatsappBtn").addEventListener("click", () => {
-      const phone = cleanPhone(state.whatsappNumber);
-      if (!phone) {
-        alert("Le vendeur n'a pas encore configuré son numéro WhatsApp.");
+    document.getElementById("shopName").oninput = (e) => {
+      state.shopName = e.target.value;
+      save();
+      document.getElementById("title").textContent = state.shopName
+        ? `Bienvenue sur ${state.shopName} !`
+        : "Bienvenue sur Ma Boutique !";
+    };
+
+    document.getElementById("waNumber").oninput = (e) => {
+      state.waNumber = e.target.value;
+      save();
+    };
+
+    document.getElementById("addBtn").onclick = () => {
+      const nameEl = document.getElementById("prodName");
+      const priceEl = document.getElementById("prodPrice");
+      const name = nameEl.value.trim();
+      const price = Number(priceEl.value);
+
+      if (!name) {
+        alert("Entrez le nom du produit.");
         return;
       }
-      if (state.cart.length === 0) {
+      if (!Number.isFinite(price) || price <= 0) {
+        alert("Entrez un prix valide en FC.");
+        return;
+      }
+
+      state.products.push({ id: String(Date.now()), name, price });
+      nameEl.value = "";
+      priceEl.value = "";
+      save();
+      render();
+    };
+
+    document.getElementById("orderBtn").onclick = () => {
+      const phone = state.waNumber.replace(/\D/g, "");
+      if (!phone) {
+        alert("Numéro WhatsApp manquant.");
+        return;
+      }
+      if (!state.cart.length) {
         alert("Votre panier est vide.");
         return;
       }
 
-      const lines = state.cart.map(
-        (item) => `- ${item.name} x${item.qty} : ${item.price * item.qty} FC`
-      );
-      const total = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-      const header = state.shopName ? `Commande - ${state.shopName}` : "Nouvelle commande";
-      const message = `${header}\n\n${lines.join("\n")}\n\nTotal : ${total} FC`;
+      const lines = state.cart.map((i) => `- ${i.name} x${i.qty} : ${i.price * i.qty} FC`);
+      const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const header = state.shopName ? `Commande - ${state.shopName}` : "Commande";
+      const text = `${header}\n\n${lines.join("\n")}\n\nTotal : ${total} FC`;
 
-      const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-      window.open(url, "_blank", "noopener,noreferrer");
-    });
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank");
+    };
 
-    loadState();
+    load();
     render();
-
-    // Si l'URL contient ?view=client, ouvrir directement la vue client
-    if (new URLSearchParams(window.location.search).get("view") === "client") {
-      switchView("client");
-    }
   </script>
 </body>
 </html>
