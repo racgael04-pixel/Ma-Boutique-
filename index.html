@@ -13,30 +13,17 @@
       color: #1f2937;
     }
     .container { max-width: 460px; margin: 0 auto; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-    .tab-btn {
-      flex: 1; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px;
-      background: #fff; color: #334155; font-weight: 600; cursor: pointer;
-    }
-    .tab-btn.active { background: #1f7a4c; color: #fff; border-color: #1f7a4c; }
-    .hidden { display: none !important; }
     h1, h2 { font-size: 1.15rem; margin: 14px 0 10px; }
-    input {
-      width: 100%; box-sizing: border-box; padding: 12px 14px; margin-bottom: 10px;
-      border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-size: 1rem;
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
     }
     button {
       width: 100%; padding: 12px; border: none; border-radius: 10px;
       font-size: 1rem; font-weight: 600; cursor: pointer;
     }
-    .btn-green { background: #1f7a4c; color: #fff; margin-bottom: 10px; }
-    .btn-delete { background: #b91c1c; color: #fff; margin-top: 8px; }
     .btn-add { background: #1f7a4c; color: #fff; margin-top: 8px; }
-    .btn-dark { background: #0f172a; color: #fff; margin-top: 8px; }
-    .card {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
-      padding: 12px; margin-bottom: 10px;
-    }
+    .btn-wa { background: #25d366; color: #fff; margin-top: 12px; }
     .cart-box { background: #f8ecec; border-radius: 14px; padding: 18px; margin-top: 20px; }
     .cart-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -46,37 +33,16 @@
     .qty-btn {
       width: auto; padding: 4px 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px;
     }
-    .btn-wa { background: #25d366; color: #fff; margin-top: 12px; }
     .muted { color: #64748b; font-size: 0.95rem; }
+    .error { color: #b91c1c; background: #fee2e2; padding: 10px; border-radius: 8px; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1 id="title">Bienvenue sur Ma Boutique !</h1>
+    <h1 id="title">Chargement de la boutique...</h1>
+    <div id="statusMsg"></div>
 
-    <div class="tabs" id="tabsBar">
-      <button id="tabSeller" class="tab-btn active" type="button">Espace Vendeur</button>
-      <button id="tabClient" class="tab-btn" type="button">Vue Client</button>
-    </div>
-
-    <section id="sellerView">
-      <h2>Boutique</h2>
-      <input id="shopSlug" type="text" placeholder="Identifiant URL (ex. bb)" />
-      <input id="shopName" type="text" placeholder="Nom de votre boutique" />
-      <input id="waNumber" type="tel" placeholder="Numéro WhatsApp (ex. 243834855008)" />
-
-      <h2>Ajouter un produit</h2>
-      <input id="prodName" type="text" placeholder="Nom du produit" />
-      <input id="prodPrice" type="number" min="1" step="1" placeholder="Prix en FC" />
-      <button id="addBtn" class="btn-green" type="button">Ajouter le produit</button>
-
-      <h2>Mes produits</h2>
-      <div id="sellerList"></div>
-
-      <button id="copyLinkBtn" class="btn-dark" type="button">Copier le lien client de la boutique</button>
-    </section>
-
-    <section id="clientView" class="hidden">
+    <section id="clientView">
       <h2>Catalogue</h2>
       <div id="clientList"></div>
 
@@ -90,50 +56,25 @@
   </div>
 
   <script>
-    const SHEETS_WEBHOOK_URL = "COLLE_TON_URL_APPS_SCRIPT_ICI";
+    const SUPABASE_URL = "COLLE_TON_URL_SUPABASE_ICI";
+    const SUPABASE_PUBLISHABLE_KEY = "COLLE_TA_PUBLISHABLE_KEY_ICI";
 
     const params = new URLSearchParams(window.location.search);
-    const initialSlug = sanitizeSlug(params.get("shop") || "defaut");
-    const clientOnly = params.get("mode") === "client" || params.has("shop");
+    const shopSlug = (params.get("shop") || "bb").toLowerCase().replace(/[^a-z0-9_-]/g, "");
 
-    let currentSlug = initialSlug;
-    let state = createDefaultState(currentSlug);
+    const CART_KEY = `panier_${shopSlug}`;
+    const state = {
+      shop: null,
+      products: [],
+      cart: []
+    };
 
-    function sanitizeSlug(value) {
-      const clean = String(value || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
-      return clean || "defaut";
-    }
-
-    function createDefaultState(slug) {
+    function headers() {
       return {
-        shopSlug: slug,
-        shopName: "",
-        waNumber: "",
-        products: [{ id: "1", name: "Eau 500ml", price: 2500 }],
-        cart: []
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+        "Content-Type": "application/json"
       };
-    }
-
-    function storageKeyFor(slug) {
-      return `ma_boutique_${sanitizeSlug(slug)}_v1`;
-    }
-
-    function loadForSlug(slug) {
-      currentSlug = sanitizeSlug(slug);
-      state = createDefaultState(currentSlug);
-      try {
-        const raw = JSON.parse(localStorage.getItem(storageKeyFor(currentSlug)));
-        if (!raw) return;
-        state.shopSlug = currentSlug;
-        state.shopName = raw.shopName || "";
-        state.waNumber = raw.waNumber || "";
-        if (Array.isArray(raw.products)) state.products = raw.products;
-        if (Array.isArray(raw.cart)) state.cart = raw.cart;
-      } catch (_) {}
-    }
-
-    function save() {
-      localStorage.setItem(storageKeyFor(currentSlug), JSON.stringify(state));
     }
 
     function esc(str) {
@@ -142,33 +83,61 @@
       return d.innerHTML;
     }
 
-    function setView(mode) {
-      const isClient = mode === "client";
-      document.getElementById("sellerView").classList.toggle("hidden", isClient);
-      document.getElementById("clientView").classList.toggle("hidden", !isClient);
-      document.getElementById("tabSeller").classList.toggle("active", !isClient);
-      document.getElementById("tabClient").classList.toggle("active", isClient);
+    function loadCart() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CART_KEY));
+        if (Array.isArray(saved)) state.cart = saved;
+      } catch (_) {}
+    }
+
+    function saveCart() {
+      localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
+    }
+
+    function showError(msg) {
+      document.getElementById("statusMsg").innerHTML = `<p class="error">${esc(msg)}</p>`;
+    }
+
+    async function loadShopData() {
+      if (SUPABASE_URL.startsWith("COLLE_") || SUPABASE_PUBLISHABLE_KEY.startsWith("COLLE_")) {
+        document.getElementById("title").textContent = "Configuration requise";
+        showError("Remplace SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY dans index.html.");
+        return;
+      }
+
+      try {
+        const shopRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/shops?slug=eq.${encodeURIComponent(shopSlug)}&is_active=eq.true&select=slug,name,wa_number`,
+          { headers: headers() }
+        );
+        if (!shopRes.ok) throw new Error("Impossible de charger la boutique.");
+        const shops = await shopRes.json();
+
+        if (!shops.length) {
+          document.getElementById("title").textContent = "Boutique introuvable";
+          showError(`Aucune boutique active trouvée pour "${shopSlug}".`);
+          return;
+        }
+        state.shop = shops[0];
+
+        const prodRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/products?shop_slug=eq.${encodeURIComponent(shopSlug)}&select=id,name,price&order=created_at.asc`,
+          { headers: headers() }
+        );
+        if (!prodRes.ok) throw new Error("Impossible de charger les produits.");
+        state.products = await prodRes.json();
+
+        render();
+      } catch (err) {
+        document.getElementById("title").textContent = "Erreur de connexion";
+        showError(err.message || "Vérifie ta connexion ou ta configuration Supabase.");
+      }
     }
 
     function render() {
-      document.getElementById("title").textContent = state.shopName
-        ? `Bienvenue sur ${state.shopName} !`
+      document.getElementById("title").textContent = state.shop?.name
+        ? `Bienvenue sur ${state.shop.name} !`
         : "Bienvenue sur Ma Boutique !";
-
-      document.getElementById("shopSlug").value = state.shopSlug;
-      document.getElementById("shopName").value = state.shopName;
-      document.getElementById("waNumber").value = state.waNumber;
-
-      const sellerList = document.getElementById("sellerList");
-      sellerList.innerHTML = state.products.length ? "" : '<p class="muted">Aucun produit.</p>';
-      state.products.forEach((p) => {
-        sellerList.innerHTML += `
-          <div class="card">
-            <div><strong>${esc(p.name)}</strong> - ${p.price} FC</div>
-            <button class="btn-delete" type="button" onclick="deleteProduct('${p.id}')">Supprimer</button>
-          </div>
-        `;
-      });
 
       const clientList = document.getElementById("clientList");
       clientList.innerHTML = state.products.length ? "" : '<p class="muted">Catalogue vide.</p>';
@@ -201,20 +170,13 @@
       document.getElementById("cartTotal").textContent = total;
     }
 
-    function deleteProduct(id) {
-      state.products = state.products.filter((p) => p.id !== id);
-      state.cart = state.cart.filter((c) => c.id !== id);
-      save();
-      render();
-    }
-
     function addToCart(id) {
       const prod = state.products.find((p) => p.id === id);
       if (!prod) return;
       const existing = state.cart.find((c) => c.id === id);
       if (existing) existing.qty += 1;
       else state.cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
-      save();
+      saveCart();
       render();
     }
 
@@ -223,100 +185,41 @@
       if (!item) return;
       item.qty += delta;
       if (item.qty <= 0) state.cart = state.cart.filter((c) => c.id !== id);
-      save();
+      saveCart();
       render();
     }
 
-    document.getElementById("tabSeller").onclick = () => setView("seller");
-    document.getElementById("tabClient").onclick = () => setView("client");
-
-    document.getElementById("shopSlug").onchange = (e) => {
-      const nextSlug = sanitizeSlug(e.target.value);
-      loadForSlug(nextSlug);
-      save();
-      render();
-    };
-
-    document.getElementById("shopName").oninput = (e) => {
-      state.shopName = e.target.value;
-      save();
-      document.getElementById("title").textContent = state.shopName
-        ? `Bienvenue sur ${state.shopName} !`
-        : "Bienvenue sur Ma Boutique !";
-    };
-
-    document.getElementById("waNumber").oninput = (e) => {
-      state.waNumber = e.target.value;
-      save();
-    };
-
-    document.getElementById("addBtn").onclick = () => {
-      const nameEl = document.getElementById("prodName");
-      const priceEl = document.getElementById("prodPrice");
-      const name = nameEl.value.trim();
-      const price = Number(priceEl.value);
-      if (!name || !Number.isFinite(price) || price <= 0) {
-        alert("Nom ou prix invalide.");
-        return;
-      }
-      state.products.push({ id: String(Date.now()), name, price });
-      nameEl.value = "";
-      priceEl.value = "";
-      save();
-      render();
-    };
-
-    document.getElementById("copyLinkBtn").onclick = async () => {
-      const url = new URL(window.location.href);
-      url.searchParams.set("shop", currentSlug);
-      url.searchParams.set("mode", "client");
-      try {
-        await navigator.clipboard.writeText(url.toString());
-        alert("Lien client copié !");
-      } catch (_) {
-        prompt("Copiez ce lien :", url.toString());
-      }
-    };
-
     document.getElementById("orderBtn").onclick = () => {
-      const phone = state.waNumber.replace(/\D/g, "");
-      if (!phone) return alert("Numéro WhatsApp manquant.");
+      if (!state.shop) return alert("Boutique non chargée.");
+      const phone = String(state.shop.wa_number || "").replace(/\D/g, "");
+      if (!phone) return alert("Numéro WhatsApp manquant pour cette boutique.");
       if (!state.cart.length) return alert("Votre panier est vide.");
 
       const orderId = "CMD-" + Date.now().toString().slice(-6);
       const lines = state.cart.map((i) => `- ${i.name} x${i.qty} : ${i.price * i.qty} FC`);
       const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const shopLabel = state.shopName || currentSlug || "Ma Boutique";
+      const shopLabel = state.shop.name || state.shop.slug;
       const message = `Commande ${orderId} - ${shopLabel}\n\n${lines.join("\n")}\n\nTotal : ${total} FC`;
       const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
-      if (SHEETS_WEBHOOK_URL && !SHEETS_WEBHOOK_URL.startsWith("COLLE_")) {
-        fetch(SHEETS_WEBHOOK_URL, {
-          method: "POST",
-          mode: "no-cors",
-          keepalive: true,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderId,
-            shopSlug: currentSlug,
-            shopName: shopLabel,
-            waNumber: phone,
-            itemsText: lines.join(" | "),
-            total
-          })
-        }).catch(() => {});
-      }
+      fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+        method: "POST",
+        keepalive: true,
+        headers: { ...headers(), "Prefer": "return=minimal" },
+        body: JSON.stringify({
+          order_id: orderId,
+          shop_slug: state.shop.slug,
+          items_text: lines.join(" | "),
+          total,
+          status: "Nouvelle"
+        })
+      }).catch(() => {});
 
       window.open(waUrl, "_blank", "noopener,noreferrer");
     };
 
-    loadForSlug(initialSlug);
-    render();
-
-    if (clientOnly) {
-      document.getElementById("tabsBar").classList.add("hidden");
-      setView("client");
-    }
+    loadCart();
+    loadShopData();
   </script>
 </body>
 </html>
